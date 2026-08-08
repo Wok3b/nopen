@@ -1,0 +1,135 @@
+# Builds the iOS app on a macOS runner, because Xcode exists nowhere else.
+#
+# UNVERIFIED: this was written on a Windows machine and has never been
+# run. Expect to iterate on it the first time. The failure you are most
+# likely to hit is the packaging step at the bottom, since Tauri's iOS
+# output path has moved between releases.
+#
+# By default it produces an UNSIGNED .ipa, which you sign yourself on
+# Windows with Sideloadly or AltStore using a free Apple ID. That build
+# lasts 7 days before iOS refuses to launch it, and AltStore can refresh
+# it over Wi-Fi.
+#
+# With a paid Apple Developer account, set the four secrets listed under
+# `signed` below and the workflow will produce an installable signed
+# build instead, good for a year.
+
+name: iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      signed:
+        description: 'Sign the build (needs Apple Developer secrets)'
+        type: boolean
+        default: false
+  push:
+    tags: ['v*']
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install Rust with the iOS target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src-tauri/target
+          key: ${{ runner.os }}-ios-cargo-${{ hashFiles('src-tauri/Cargo.lock') }}
+
+      - run: npm ci
+
+      # Regenerates src-tauri/gen/apple. It is gitignored because the
+      # Xcode project bakes in absolute paths from the machine that made
+      # it, so CI builds its own every time.
+      - name: Generate the Xcode project
+        run: npm run tauri ios init
+
+      # ── Signed path ────────────────────────────────────────────────
+      # Secrets required:
+      #   APPLE_CERTIFICATE         base64 of your .p12
+      #   APPLE_CERTIFICATE_PASSWORD
+      #   APPLE_PROVISIONING_PROFILE base64 of your .mobileprovision
+      #   APPLE_TEAM_ID
+      - name: Import signing certificate
+        if: inputs.signed
+        env:
+          CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          PROVISIONING_PROFILE: ${{ secrets.APPLE_PROVISIONING_PROFILE }}
+        run: |
+          set -euo pipefail
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD="$(uuidgen)"
+
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+
+          echo -n "$CERTIFICATE" | base64 --decode -o "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" \
+            -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: \
+            -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security list-keychain -d user -s "$KEYCHAIN"
+
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          echo -n "$PROVISIONING_PROFILE" | base64 --decode \
+            -o ~/Library/MobileDevice/Provisioning\ Profiles/build.mobileprovision
+
+      - name: Build (signed)
+        if: inputs.signed
+        env:
+          APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_TEAM_ID }}
+        run: npm run tauri ios build -- --export-method debugging
+
+      # ── Unsigned path ──────────────────────────────────────────────
+      # Xcode still wants to sign, so it is switched off explicitly and
+      # the .ipa is assembled by hand afterwards.
+      - name: Build (unsigned)
+        if: ${{ !inputs.signed }}
+        run: |
+          npm run tauri ios build -- --target aarch64 -- \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            PROVISIONING_PROFILE_SPECIFIER=""
+
+      # An .ipa is a zip with the .app inside a Payload/ directory, so an
+      # unsigned one can be assembled without Xcode's help.
+      - name: Package the .ipa
+        run: |
+          set -euo pipefail
+          APP="$(find src-tauri/gen/apple -name '*.app' -type d | head -1)"
+          if [ -z "$APP" ]; then
+            echo "No .app was produced. Tauri's output layout may have changed:"
+            find src-tauri/gen/apple -maxdepth 4 -type d | head -50
+            exit 1
+          fi
+          echo "Packaging $APP"
+          mkdir -p build/Payload
+          cp -R "$APP" build/Payload/
+          cd build && zip -qr Nopen.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nopen-ios-ipa
+          path: build/Nopen.ipa
+          if-no-files-found: error
+          retention-days: 30

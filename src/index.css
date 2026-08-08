@@ -1,0 +1,422 @@
+@import 'tailwindcss';
+
+/* Bundled, not fetched — the app has to look right with no network. */
+@import '@fontsource-variable/newsreader';
+@import '@fontsource-variable/ibm-plex-sans';
+@import '@fontsource/ibm-plex-mono/400.css';
+@import '@fontsource/ibm-plex-mono/500.css';
+
+/* Theme is a class on <html>, set from system preference unless the user
+   has chosen. A media query alone would ignore that choice. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Palette: warm paper and ink rather than the cool grays every workspace
+ * app defaults to, with a single desaturated teal doing all the work of
+ * selection, focus and active state.
+ */
+:root {
+  --paper: #fbfaf8;
+  --surface: #f1efea;
+  --raised: #ffffff;
+  --rule: #e4e1da;
+  --rule-strong: #d2cec5;
+  --ink: #24221f;
+  --ink-2: #6e6a63;
+  --ink-3: #9b968d;
+  --accent: #2c6e5d;
+  --accent-ink: #ffffff;
+  --accent-soft: #dfece6;
+  --shadow-menu: 0 1px 2px rgb(36 34 31 / 0.08), 0 8px 24px rgb(36 34 31 / 0.12);
+}
+
+.dark {
+  --paper: #1a1918;
+  --surface: #211f1e;
+  --raised: #2a2827;
+  --rule: #322f2d;
+  --rule-strong: #423e3b;
+  --ink: #e9e6e1;
+  --ink-2: #99948c;
+  --ink-3: #6e6a64;
+  --accent: #64b79c;
+  --accent-ink: #10201b;
+  --accent-soft: #223029;
+  --shadow-menu: 0 1px 2px rgb(0 0 0 / 0.4), 0 8px 24px rgb(0 0 0 / 0.45);
+}
+
+/* `inline` keeps the var reference in the generated utility, so the
+   values above can switch at runtime. */
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+
+  --font-ui: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-doc: 'Newsreader Variable', ui-serif, Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --text-micro: 0.6875rem;
+  --text-ui: 0.8125rem;
+  --text-ui-lg: 0.875rem;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-ui);
+    font-size: var(--text-ui);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Desktop app, not a document: nothing outside the editor is selectable
+     and nothing rubber-bands. */
+  body {
+    overflow: hidden;
+    user-select: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+    border-radius: 3px;
+  }
+
+  ::selection {
+    background: var(--accent-soft);
+  }
+
+  ::-webkit-scrollbar {
+    width: 11px;
+    height: 11px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: var(--rule-strong);
+    border: 3px solid transparent;
+    background-clip: content-box;
+    border-radius: 999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--ink-3);
+    background-clip: content-box;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+/*
+ * ── Sidebar ancestry rail ────────────────────────────────────────────
+ * The signature element. Each nesting level draws a hairline down the
+ * gutter; the levels leading to the page you have open are drawn in the
+ * accent instead. Deep nesting is where a page tree normally loses you,
+ * so location is shown structurally rather than only in a breadcrumb.
+ */
+.rail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--rule);
+  transition: background 120ms ease;
+}
+
+.rail-active {
+  background: var(--accent);
+  opacity: 0.55;
+}
+
+/*
+ * The document scroller.
+ *
+ * Scroll anchoring is off: blocks that size themselves after mount — the
+ * habit grid jumps to today's column — otherwise drag the page down with
+ * them as they settle, and you land halfway through a document you just
+ * opened.
+ */
+.page-scroll {
+  overflow-y: auto;
+  overflow-anchor: none;
+}
+
+/*
+ * ── Document ─────────────────────────────────────────────────────────
+ * The editor body is the one place that uses the serif, and the only
+ * place text is selectable.
+ */
+.doc {
+  font-family: var(--font-doc);
+  font-optical-sizing: auto;
+  font-size: 1.0625rem;
+  line-height: 1.68;
+  color: var(--ink);
+  user-select: text;
+}
+
+.doc .ProseMirror {
+  outline: none;
+  min-height: 60vh;
+}
+
+.doc .ProseMirror > * + * {
+  margin-top: 0.5rem;
+}
+
+.doc h1,
+.doc h2,
+.doc h3 {
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+}
+
+.doc h1 {
+  font-size: 1.75rem;
+  margin-top: 1.75rem;
+}
+
+.doc h2 {
+  font-size: 1.4rem;
+  margin-top: 1.5rem;
+}
+
+.doc h3 {
+  font-size: 1.175rem;
+  margin-top: 1.25rem;
+}
+
+.doc ul,
+.doc ol {
+  padding-left: 1.35rem;
+}
+
+.doc ul {
+  list-style: disc;
+}
+
+.doc ol {
+  list-style: decimal;
+}
+
+.doc li::marker {
+  color: var(--ink-3);
+}
+
+.doc li > p {
+  margin: 0;
+}
+
+.doc blockquote {
+  border-left: 2px solid var(--accent);
+  padding-left: 0.9rem;
+  color: var(--ink-2);
+  font-style: italic;
+}
+
+.doc hr {
+  border: none;
+  border-top: 1px solid var(--rule);
+  margin: 1.75rem 0;
+}
+
+.doc a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+  cursor: pointer;
+}
+
+.doc code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 4px;
+  padding: 0.1em 0.32em;
+}
+
+.doc pre {
+  font-family: var(--font-mono);
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  padding: 0.85rem 1rem;
+  overflow-x: auto;
+}
+
+.doc pre code {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* To-dos. The native checkbox is replaced so it reads at document scale. */
+.doc ul[data-type='taskList'] {
+  list-style: none;
+  padding-left: 0;
+}
+
+.doc ul[data-type='taskList'] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+}
+
+.doc ul[data-type='taskList'] li > label {
+  flex: none;
+  margin-top: 0.42em;
+  line-height: 1;
+}
+
+.doc ul[data-type='taskList'] li > div {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.doc input[type='checkbox'] {
+  appearance: none;
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 1.5px solid var(--rule-strong);
+  border-radius: 3px;
+  background: var(--paper);
+  cursor: pointer;
+  transition: background 100ms ease, border-color 100ms ease;
+}
+
+.doc input[type='checkbox']:hover {
+  border-color: var(--accent);
+}
+
+.doc input[type='checkbox']:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Drawn rather than a glyph, so it stays crisp at any zoom. */
+.doc input[type='checkbox']:checked::after {
+  content: '';
+  display: block;
+  width: 0.3rem;
+  height: 0.55rem;
+  margin: -0.06rem 0 0 0.26rem;
+  border: solid var(--accent-ink);
+  border-width: 0 2px 2px 0;
+  transform: rotate(43deg);
+}
+
+.doc li[data-checked='true'] > div {
+  color: var(--ink-3);
+  text-decoration: line-through;
+  text-decoration-color: var(--ink-3);
+}
+
+/* Placeholder text, shown on the empty block the caret is sitting in. */
+.doc .is-empty::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+  color: var(--ink-3);
+}
+
+/*
+ * Syntax highlighting. Written against the palette rather than pulling in
+ * a highlight.js theme, so code sits inside the document instead of
+ * looking like a screenshot of a different app.
+ */
+:root {
+  --syn-keyword: #8a3b62;
+  --syn-string: #3d6b38;
+  --syn-number: #8a5a1f;
+  --syn-function: #2f5d8a;
+  --syn-type: #6b4a8a;
+}
+
+.dark {
+  --syn-keyword: #d98cad;
+  --syn-string: #92c98a;
+  --syn-number: #d9ab6c;
+  --syn-function: #8ab6dd;
+  --syn-type: #b699d4;
+}
+
+.doc .hljs-comment,
+.doc .hljs-quote {
+  color: var(--ink-3);
+  font-style: italic;
+}
+
+.doc .hljs-keyword,
+.doc .hljs-selector-tag,
+.doc .hljs-literal,
+.doc .hljs-doctag {
+  color: var(--syn-keyword);
+}
+
+.doc .hljs-string,
+.doc .hljs-regexp,
+.doc .hljs-addition {
+  color: var(--syn-string);
+}
+
+.doc .hljs-number,
+.doc .hljs-symbol,
+.doc .hljs-bullet {
+  color: var(--syn-number);
+}
+
+.doc .hljs-title,
+.doc .hljs-section,
+.doc .hljs-name {
+  color: var(--syn-function);
+}
+
+.doc .hljs-type,
+.doc .hljs-class .hljs-title,
+.doc .hljs-built_in,
+.doc .hljs-attr,
+.doc .hljs-attribute {
+  color: var(--syn-type);
+}
+
+.doc .hljs-emphasis {
+  font-style: italic;
+}
+
+.doc .hljs-strong {
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
