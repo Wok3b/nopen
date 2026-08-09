@@ -46,8 +46,13 @@ WebView2 runtime (already present on Windows 11).
 **Arch Linux**:
 
 ```bash
-sudo pacman -S --needed base-devel webkit2gtk-4.1 libappindicator-gtk3 librsvg openssl
+sudo pacman -S --needed base-devel webkit2gtk-4.1 libayatana-appindicator librsvg openssl gdk-pixbuf2
 ```
+
+`.github/workflows/arch.yml` builds this in an `archlinux:base-devel`
+container on every push, producing both a bare binary and an AppImage, so
+you can check a Linux build without an Arch machine to hand. Download
+either from the run's artifacts under the Actions tab.
 
 ## Running it
 
@@ -163,4 +168,5 @@ Notion-style table/board/calendar views; nothing reads them yet.
 - Deleting a habit tracker leaves its logged days in the database. That
   is deliberate, so undo restores your history, but nothing sweeps up
   genuinely orphaned entries.
-- The Linux build is untested.
+- The Linux build compiles and bundles in CI but has not been run on real
+  hardware, so nothing is known about how it behaves once launched.
