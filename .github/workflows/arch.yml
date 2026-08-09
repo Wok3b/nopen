@@ -39,7 +39,15 @@ jobs:
             git nodejs npm rust \
             webkit2gtk-4.1 gtk3 librsvg openssl \
             curl wget file pkgconf \
-            libayatana-appindicator
+            libayatana-appindicator \
+            gdk-pixbuf2
+          # linuxdeploy's gtk plugin copies /usr/lib/gdk-pixbuf-2.0/2.10.0
+          # verbatim and dies if it is absent. Current librsvg no longer
+          # ships a pixbuf loader, so on a bare Arch image nothing creates
+          # it — generate the cache so the directory exists.
+          mkdir -p /usr/lib/gdk-pixbuf-2.0/2.10.0/loaders
+          gdk-pixbuf-query-loaders --update-cache || true
+          ls -la /usr/lib/gdk-pixbuf-2.0/2.10.0/
           node --version
           rustc --version
           pkg-config --modversion webkit2gtk-4.1
@@ -82,14 +90,9 @@ jobs:
           # and run instead of mounting.
           APPIMAGE_EXTRACT_AND_RUN: 1
           NO_STRIP: 'true'
-        run: |
-          set -eux
-          # fuse2 lets linuxdeploy mount normally where /dev/fuse exists;
-          # harmless otherwise, and cheap next to guessing.
-          pacman -S --needed --noconfirm fuse2 || true
-          # --verbose is the only way to see linuxdeploy's own stderr,
-          # which the bundler otherwise swallows.
-          npm run tauri build -- --bundles appimage --verbose
+        # --verbose is the only way to see linuxdeploy's own stderr, which
+        # the bundler otherwise swallows behind "failed to run linuxdeploy".
+        run: npm run tauri build -- --bundles appimage --verbose
 
       - name: Upload the AppImage
         if: steps.bundle.outcome == 'success'
