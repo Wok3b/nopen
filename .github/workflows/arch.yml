@@ -1,0 +1,87 @@
+# Builds Nopen on Arch Linux, in an Arch container on a Linux runner.
+#
+# The point is to compile against Arch's own WebKitGTK and glibc rather
+# than Ubuntu's, since that is where a Linux build actually breaks. It
+# answers "does this build on Arch" without needing the laptop powered on.
+#
+# Bundling is a separate, optional step: Tauri's AppImage tooling expects
+# a Debian-shaped filesystem and is the flakiest part on Arch, so the
+# binary is built first and bundling is allowed to fail without failing
+# the run.
+
+name: Arch
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'src-tauri/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/arch.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: archlinux:base-devel
+    timeout-minutes: 60
+
+    steps:
+      # Before checkout: the image has no git, and the JS actions need a
+      # C library new enough for the runner's bundled node, which Arch has.
+      - name: Install toolchain and Tauri dependencies
+        run: |
+          set -eux
+          pacman -Syu --noconfirm
+          pacman -S --needed --noconfirm \
+            git nodejs npm rust \
+            webkit2gtk-4.1 gtk3 librsvg openssl \
+            curl wget file pkgconf \
+            libayatana-appindicator
+          node --version
+          rustc --version
+          pkg-config --modversion webkit2gtk-4.1
+
+      - uses: actions/checkout@v4
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      # --no-bundle stops at the executable. Everything platform-specific
+      # about the Rust and WebKit side has already happened by then.
+      - name: Build
+        run: npm run tauri build -- --no-bundle
+
+      - name: Inspect the binary
+        run: |
+          set -eux
+          BIN=src-tauri/target/release/nopen
+          ls -lh "$BIN"
+          file "$BIN"
+          echo "--- linked libraries ---"
+          ldd "$BIN" | sort
+          echo "--- anything unresolved? ---"
+          ! ldd "$BIN" | grep -q "not found"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nopen-arch-x86_64
+          path: src-tauri/target/release/nopen
+          if-no-files-found: error
+
+      # Optional and non-fatal: this is the part most likely to break on
+      # Arch, and a failure here does not mean the app does not build.
+      - name: Try bundling an AppImage
+        id: bundle
+        continue-on-error: true
+        run: npm run tauri build -- --bundles appimage
+
+      - name: Upload the AppImage
+        if: steps.bundle.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nopen-arch-appimage
+          path: src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: warn
