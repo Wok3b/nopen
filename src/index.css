@@ -126,6 +126,78 @@
 }
 
 /*
+ * ── Sidebar drawer ───────────────────────────────────────────────────
+ * Written out rather than composed from utilities: this is structural
+ * behaviour with a breakpoint override, and it has to be unambiguous.
+ */
+.drawer {
+  position: fixed;
+  inset-block: 0;
+  left: 0;
+  z-index: 40;
+  width: 17rem;
+  transform: translateX(-100%);
+  transition: transform 200ms ease;
+}
+
+.drawer[data-open='true'] {
+  transform: translateX(0);
+  box-shadow: 0 0 40px rgb(0 0 0 / 0.35);
+}
+
+/* From `md` up it is simply part of the layout again. */
+@media (min-width: 768px) {
+  .drawer,
+  .drawer[data-open='true'] {
+    position: static;
+    width: 16rem;
+    transform: none;
+    transition: none;
+    box-shadow: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    transition: none;
+  }
+}
+
+/*
+ * ── Touch ────────────────────────────────────────────────────────────
+ * A dense desktop UI and a thumb want different things, so the
+ * adjustments key off the pointer rather than the screen width — a small
+ * window on a laptop still has a mouse.
+ */
+.tap {
+  min-width: 1.75rem;
+  min-height: 1.75rem;
+}
+
+@media (hover: none) {
+  .tap {
+    /* Apple's minimum comfortable target. */
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  /* Controls that appear on hover have no way to appear at all on a
+     touch screen, so they are simply always visible there. */
+  .hover-reveal {
+    opacity: 1;
+  }
+}
+
+/* Home indicator and notch. Needs viewport-fit=cover to be non-zero. */
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0);
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+/*
  * ── Sidebar ancestry rail ────────────────────────────────────────────
  * The signature element. Each nesting level draws a hairline down the
  * gutter; the levels leading to the page you have open are drawn in the

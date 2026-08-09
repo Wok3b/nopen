@@ -1,0 +1,62 @@
+# Publishes the web app to GitHub Pages.
+#
+# This is what gets Nopen onto your phone: Pages serves over HTTPS, which
+# is what a service worker and "Add to Home Screen" both require. A LAN
+# address from your PC will not do — http:// is not a secure context, so
+# the app would open in Safari without offline support.
+#
+# One-time setup: Settings → Pages → Source → GitHub Actions. Then run
+# this workflow, and open the URL it prints on your iPhone.
+
+name: Pages
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Let a running deploy finish rather than cancelling it half-published.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build
+        env:
+          # A project site lives at /<repo>/, so the bundle, the service
+          # worker scope and the manifest all need that prefix.
+          PAGES_BASE: /${{ github.event.repository.name }}/
+        run: npm run build
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

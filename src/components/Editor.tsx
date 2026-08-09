@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Editor as TiptapEditor } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { EditorContent, useEditor } from '@tiptap/react'
+import { Plus } from 'lucide-react'
 import StarterKit from '@tiptap/starter-kit'
 import { Placeholder } from '@tiptap/extension-placeholder'
 import { TaskItem, TaskList } from '@tiptap/extension-list'
@@ -16,6 +17,7 @@ import { HabitBlock } from '../tiptap/HabitBlock'
 import { SlashCommand, type SlashState } from '../tiptap/SlashCommand'
 import { lowlight } from '../tiptap/highlight'
 import type { SlashItem } from '../tiptap/slashItems'
+import { BlockSheet } from './BlockSheet'
 import { SlashMenu } from './SlashMenu'
 
 const SAVE_DELAY = 700
@@ -40,6 +42,7 @@ export function Editor({ pageId }: Props) {
   const [title, setTitle] = useState('')
   const [loaded, setLoaded] = useState(false)
   const [saveState, setSaveState] = useState<SaveState>('idle')
+  const [sheetOpen, setSheetOpen] = useState(false)
 
   // Edits are buffered here rather than read back from the editor at save
   // time. On unmount TipTap destroys the editor before our cleanup runs,
@@ -302,9 +305,35 @@ export function Editor({ pageId }: Props) {
     slashRef.current?.select(item)
   }
 
+  /**
+   * Inserts a block from the touch sheet.
+   *
+   * The slash menu hands each item the range of the "/query" text to
+   * replace. There is no such text here, so the block goes onto a fresh
+   * empty paragraph at the end and the item is given an empty range
+   * there — otherwise it would convert whatever you last typed.
+   */
+  const insertBlockFromSheet = (item: SlashItem) => {
+    setSheetOpen(false)
+    if (!editor) return
+
+    const last = editor.state.doc.lastChild
+    const needsParagraph =
+      !last || last.type.name !== 'paragraph' || last.content.size > 0
+
+    const chain = editor.chain().focus('end')
+    if (needsParagraph) {
+      chain.insertContentAt(editor.state.doc.content.size, { type: 'paragraph' })
+    }
+    chain.run()
+
+    const at = editor.state.selection.from
+    item.run(editor, { from: at, to: at })
+  }
+
   return (
     <div ref={pageScroller} className="page-scroll relative flex h-full flex-col">
-      <div className="mx-auto w-full max-w-[42rem] flex-1 px-12 pt-14 pb-32">
+      <div className="mx-auto w-full max-w-[42rem] flex-1 px-5 pt-6 pb-40 md:px-12 md:pt-14 md:pb-32">
         <TitleField
           value={title}
           readOnly={!editable}
@@ -327,6 +356,25 @@ export function Editor({ pageId }: Props) {
           onSelect={onSelectSlashItem}
         />
       )}
+
+      {/* Touch-only, and only when there is something to insert into. */}
+      {editable && (
+        <button
+          type="button"
+          onClick={() => setSheetOpen(true)}
+          aria-label="Insert block"
+          style={{ bottom: 'calc(1.25rem + env(safe-area-inset-bottom, 0px))' }}
+          className="fixed right-5 z-30 grid size-13 place-items-center rounded-full bg-accent text-accent-ink shadow-lg active:opacity-90 md:hidden"
+        >
+          <Plus size={22} strokeWidth={2.5} />
+        </button>
+      )}
+
+      <BlockSheet
+        open={sheetOpen}
+        onClose={() => setSheetOpen(false)}
+        onPick={insertBlockFromSheet}
+      />
     </div>
   )
 }
@@ -367,7 +415,7 @@ function TitleField({ value, readOnly, onChange, onCommit }: TitleFieldProps) {
           onCommit()
         }
       }}
-      className="w-full resize-none overflow-hidden border-none bg-transparent font-doc text-[2.125rem] leading-tight font-semibold tracking-[-0.02em] text-ink outline-none select-text placeholder:text-ink-3"
+      className="w-full resize-none overflow-hidden border-none bg-transparent font-doc text-[1.75rem] leading-tight font-semibold tracking-[-0.02em] text-ink outline-none select-text placeholder:text-ink-3 md:text-[2.125rem]"
     />
   )
 }

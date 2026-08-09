@@ -82,6 +82,53 @@ producing a working `nopen.exe`; re-running it resumes from the cache.
 The installers are unsigned, so Windows SmartScreen will warn on first
 launch — "More info" then "Run anyway". Signing needs a certificate.
 
+## On a phone
+
+The same app runs as an installable web app. There is no separate
+codebase: storage goes through a driver seam
+([src/lib/driver.ts](src/lib/driver.ts)) — `tauri-plugin-sql` against a
+file on the desktop, SQLite compiled to WASM persisted to IndexedDB in a
+browser — running the same schema and the same statements.
+
+Deploy it and open the URL on your phone:
+
+1. Push this repo to GitHub.
+2. Settings → Pages → Source → **GitHub Actions**.
+3. Run the **Pages** workflow. It prints a `https://<you>.github.io/<repo>/` URL.
+4. Open that on the iPhone, then Share → **Add to Home Screen**.
+
+It then launches without Safari's chrome, works offline, and keeps its
+data on the device. HTTPS is required — a `http://192.168.x.x` address
+from your PC is not a secure context, so the service worker will not
+register and it stays an ordinary bookmark.
+
+Below 768px the layout switches: the sidebar becomes a drawer, tap
+targets grow to 44px, habit squares grow from 11px to 16px over 22 weeks
+instead of 53, and a **+** button replaces the `/` shortcut for inserting
+blocks.
+
+**Its data is separate from the desktop app's.** Browser storage is a
+different box from `%APPDATA%`. There is no sync yet.
+
+## Native iOS
+
+`.github/workflows/ios.yml` builds an `.ipa` on a macOS runner, because
+Xcode exists nowhere else — that part cannot be done from Windows.
+
+Compiling is the easy half. iOS refuses to launch an app that is not
+signed with a provisioning profile listing your device, so pick one:
+
+- **Free Apple ID** — the workflow's default unsigned `.ipa`, signed on
+  your PC with [Sideloadly](https://sideloadly.io) or AltStore. Expires
+  after 7 days; AltStore can refresh it over Wi-Fi.
+- **Apple Developer, $99/yr** — set `APPLE_CERTIFICATE`,
+  `APPLE_CERTIFICATE_PASSWORD`, `APPLE_PROVISIONING_PROFILE` and
+  `APPLE_TEAM_ID` as repository secrets and run the workflow with
+  *signed* checked. Valid for a year.
+
+That workflow has never been run — it was written on a Windows machine
+and will need a round of iteration.
+
 ## Layout
 
 ```

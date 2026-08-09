@@ -3,8 +3,39 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- viewport-fit=cover is what makes env(safe-area-inset-*) non-zero,
+         so the layout can clear the notch and home indicator.
+         maximum-scale/user-scalable stay default: pinch-zoom is an
+         accessibility feature, not a bug. -->
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
+
     <title>Nopen</title>
+    <meta name="description" content="A local-first, block-based workspace." />
+
+    <!-- Added to the home screen on iOS, this drops Safari's chrome. -->
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Nopen" />
+    <!-- `default` keeps the status bar readable in both themes; black-
+         translucent would force light text onto a light background. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+
+    <!-- Matches the paper colour so there is no white flash on launch. -->
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: light)"
+      content="#fbfaf8"
+    />
+    <meta
+      name="theme-color"
+      media="(prefers-color-scheme: dark)"
+      content="#1a1918"
+    />
   </head>
   <body>
     <div id="root"></div>

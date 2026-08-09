@@ -1,5 +1,5 @@
-import { useEffect, useMemo } from 'react'
-import { ChevronRight, Eye, Pencil, Plus } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ChevronRight, Eye, Menu, Pencil, Plus } from 'lucide-react'
 import { Editor } from './components/Editor'
 import { Sidebar } from './components/Sidebar'
 import { revealWindow } from './lib/window'
@@ -9,6 +9,10 @@ export default function App() {
   const ready = useApp((state) => state.ready)
   const currentId = useApp((state) => state.currentId)
   const init = useApp((state) => state.init)
+
+  // Only meaningful below the md breakpoint, where the sidebar becomes a
+  // drawer. On a desktop width it is always on screen regardless.
+  const [drawerOpen, setDrawerOpen] = useState(false)
 
   useEffect(() => {
     void init()
@@ -34,11 +38,22 @@ export default function App() {
   if (!ready) return <Splash />
 
   return (
-    <div className="flex h-full">
-      <Sidebar />
+    <div className="relative flex h-full">
+      {/* Dismisses the drawer by tapping the page, which is what every
+          phone user tries first. */}
+      {drawerOpen && (
+        <button
+          type="button"
+          aria-label="Close menu"
+          onClick={() => setDrawerOpen(false)}
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+        />
+      )}
 
-      <main className="flex min-w-0 flex-1 flex-col border-l border-rule">
-        <Breadcrumb />
+      <Sidebar isOpen={drawerOpen} onNavigate={() => setDrawerOpen(false)} />
+
+      <main className="flex min-w-0 flex-1 flex-col border-rule md:border-l">
+        <Breadcrumb onOpenMenu={() => setDrawerOpen(true)} />
         {currentId ? (
           <Editor key={currentId} pageId={currentId} />
         ) : (
@@ -50,7 +65,7 @@ export default function App() {
 }
 
 /** The horizontal half of the location cue the sidebar rail draws vertically. */
-function Breadcrumb() {
+function Breadcrumb({ onOpenMenu }: { onOpenMenu: () => void }) {
   const tree = useApp((state) => state.tree)
   const currentId = useApp((state) => state.currentId)
   const open = useApp((state) => state.open)
@@ -62,7 +77,16 @@ function Breadcrumb() {
   }, [tree, currentId])
 
   return (
-    <header className="app-chrome flex h-10 flex-none items-center gap-0.5 px-4 text-ink-3">
+    <header className="app-chrome pt-safe flex h-12 flex-none items-center gap-0.5 px-2 text-ink-3 md:h-10 md:px-4">
+      <button
+        type="button"
+        onClick={onOpenMenu}
+        aria-label="Open menu"
+        className="tap grid flex-none place-items-center rounded text-ink-2 md:hidden"
+      >
+        <Menu size={18} />
+      </button>
+
       <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto">
         {crumbs.map((node, index) => {
           const isLast = index === crumbs.length - 1

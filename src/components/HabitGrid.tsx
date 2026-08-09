@@ -3,6 +3,7 @@ import { NodeViewWrapper, type NodeViewProps } from '@tiptap/react'
 import { Check, Trash2 } from 'lucide-react'
 
 import * as db from '../lib/db'
+import { NARROW, useMediaQuery } from '../lib/useMediaQuery'
 import { useApp } from '../store'
 import {
   buildCalendarGrid,
@@ -15,8 +16,13 @@ import {
   type DayKey,
 } from '../lib/dates'
 
-const CELL = 11
-const GAP = 3
+/**
+ * Grid metrics. A phone gets bigger squares over fewer weeks: 11px is
+ * fine to read with a mouse but not to hit with a thumb, and a full year
+ * at thumb size is mostly horizontal scrolling.
+ */
+const DESKTOP = { cell: 11, gap: 3, weeks: 53 }
+const PHONE = { cell: 16, gap: 4, weeks: 22 }
 
 /** Muted enough to sit inside a document, distinct enough to tell apart. */
 const PALETTE = [
@@ -46,6 +52,9 @@ export function HabitGrid({
   // both modes — only the controls that rewrite the block are withheld.
   const canEdit = useApp((state) => state.mode) === 'edit'
 
+  const isPhone = useMediaQuery(NARROW)
+  const { cell, gap, weeks } = isPhone ? PHONE : DESKTOP
+
   const [counts, setCounts] = useState<Record<DayKey, number>>({})
   const scroller = useRef<HTMLDivElement>(null)
 
@@ -53,7 +62,7 @@ export function HabitGrid({
   // would make every keystroke rebuild a 371-cell grid.
   const today = useMemo(() => startOfDay(new Date()), [])
   const todayKey = useMemo(() => toDayKey(today), [today])
-  const grid = useMemo(() => buildCalendarGrid(today), [today])
+  const grid = useMemo(() => buildCalendarGrid(today, weeks), [today, weeks])
 
   useEffect(() => {
     if (!habitId) return
@@ -84,7 +93,8 @@ export function HabitGrid({
     jumpToToday()
     const frame = requestAnimationFrame(jumpToToday)
     return () => cancelAnimationFrame(frame)
-  }, [])
+    // Re-runs when the grid is rebuilt at a different width.
+  }, [weeks])
 
   const stats = useMemo(
     () => habitStats(counts, target, today),
@@ -196,19 +206,19 @@ export function HabitGrid({
             scroll away with the grid, which is the one part that must
             stay put for the rows to mean anything. */}
         <div className="flex gap-1.5">
-          <WeekdayLabels />
+          <WeekdayLabels cell={cell} gap={gap} />
 
           <div ref={scroller} className="min-w-0 flex-1 overflow-x-auto pb-1">
-            <MonthLabels grid={grid} />
+            <MonthLabels grid={grid} cell={cell} gap={gap} />
 
-            <div className="flex w-max" style={{ gap: GAP }}>
+            <div className="flex w-max" style={{ gap }}>
               {grid.weeks.map((week, column) => (
-                <div key={column} className="flex flex-col" style={{ gap: GAP }}>
+                <div key={column} className="flex flex-col" style={{ gap }}>
                   {week.map((day, row) =>
                     day === null ? (
                       <span
                         key={row}
-                        style={{ width: CELL, height: CELL }}
+                        style={{ width: cell, height: cell }}
                         aria-hidden
                       />
                     ) : (
@@ -218,6 +228,7 @@ export function HabitGrid({
                         count={counts[day] ?? 0}
                         target={target}
                         accent={accent}
+                        cell={cell}
                         isToday={day === todayKey}
                         onClick={() => cycle(day)}
                       />
@@ -250,7 +261,7 @@ export function HabitGrid({
             )}
           </span>
 
-          <Legend accent={accent} />
+          <Legend accent={accent} cell={cell} />
         </footer>
       </div>
     </NodeViewWrapper>
@@ -262,6 +273,7 @@ interface DayCellProps {
   count: number
   target: number
   accent: string
+  cell: number
   isToday: boolean
   onClick: () => void
 }
@@ -271,6 +283,7 @@ function DayCell({
   count,
   target,
   accent,
+  cell,
   isToday,
   onClick,
 }: DayCellProps) {
@@ -286,8 +299,8 @@ function DayCell({
       aria-label={`${formatDayLong(day)}, ${count} of ${target}`}
       className="rounded-[2px] transition-[background-color] duration-100 hover:ring-1 hover:ring-ink-2"
       style={{
-        width: CELL,
-        height: CELL,
+        width: cell,
+        height: cell,
         background: tintFor(level, accent),
         boxShadow: isToday ? 'inset 0 0 0 1px var(--ink-2)' : undefined,
       }}
@@ -301,21 +314,23 @@ function tintFor(level: number, accent: string): string {
   return `color-mix(in oklab, ${accent} ${level * 25}%, var(--surface))`
 }
 
-function WeekdayLabels() {
+interface MetricProps {
+  cell: number
+  gap: number
+}
+
+function WeekdayLabels({ cell, gap }: MetricProps) {
   return (
     // The padding matches the month-label strip, so row 0 lines up with
     // Monday rather than floating a few pixels off.
-    <div
-      className="flex flex-col pt-4 text-micro text-ink-3"
-      style={{ gap: GAP }}
-    >
+    <div className="flex flex-col pt-4 text-micro text-ink-3" style={{ gap }}>
       {WEEKDAY_LABELS.map((label, index) => (
         <span
           key={label}
           className="flex items-center leading-none"
-          style={{ height: CELL }}
+          style={{ height: cell }}
         >
-          {/* Every other row, so the labels don't crowd 11px cells. */}
+          {/* Every other row, so the labels don't crowd small cells. */}
           {index % 2 === 0 ? label : ''}
         </span>
       ))}
@@ -323,20 +338,24 @@ function WeekdayLabels() {
   )
 }
 
-function MonthLabels({ grid }: { grid: ReturnType<typeof buildCalendarGrid> }) {
+function MonthLabels({
+  grid,
+  cell,
+  gap,
+}: MetricProps & { grid: ReturnType<typeof buildCalendarGrid> }) {
   return (
     // Width is set from the grid rather than inherited: as a block inside
     // the scroller it would otherwise be only as wide as the viewport,
     // and the later months would be clipped.
     <div
       className="relative mb-1 h-3 text-micro text-ink-3"
-      style={{ width: grid.weeks.length * (CELL + GAP) }}
+      style={{ width: grid.weeks.length * (cell + gap) }}
     >
       {grid.monthLabels.map(({ column, label }) => (
         <span
           key={`${column}-${label}`}
           className="absolute top-0 leading-none"
-          style={{ left: column * (CELL + GAP) }}
+          style={{ left: column * (cell + gap) }}
         >
           {label}
         </span>
@@ -345,7 +364,7 @@ function MonthLabels({ grid }: { grid: ReturnType<typeof buildCalendarGrid> }) {
   )
 }
 
-function Legend({ accent }: { accent: string }) {
+function Legend({ accent, cell }: { accent: string; cell: number }) {
   return (
     <span className="flex items-center gap-1">
       Less
@@ -354,8 +373,8 @@ function Legend({ accent }: { accent: string }) {
           key={level}
           className="rounded-[2px]"
           style={{
-            width: CELL - 2,
-            height: CELL - 2,
+            width: cell - 2,
+            height: cell - 2,
             background: tintFor(level, accent),
           }}
         />

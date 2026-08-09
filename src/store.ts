@@ -87,6 +87,35 @@ export const useApp = create<AppState>((set, get) => {
     savePersisted({ expanded, currentId, theme, mode })
   }
 
+  /**
+   * Startup runs once, however many times it is asked for.
+   *
+   * Without this, two callers race: both find an empty workspace and both
+   * seed a first page. React's StrictMode reproduces it every time in
+   * development, but any slow first load could hit it in production too.
+   */
+  let startup: Promise<void> | null = null
+
+  const runStartup = async (): Promise<void> => {
+    applyTheme(get().theme)
+    await get().refreshTree()
+
+    // First run: give the workspace something to open into, so the app
+    // never presents an empty window with no obvious next step.
+    if (get().tree.length === 0) {
+      const id = await db.createPage({ title: 'Getting started' })
+      await get().refreshTree()
+      set({ currentId: id })
+    } else if (!get().currentId) {
+      set({ currentId: get().tree[0].id })
+    }
+
+    get().expand(ancestryOf(get().tree, get().currentId))
+
+    set({ ready: true })
+    persist()
+  }
+
   return {
     tree: [],
     currentId: persisted.currentId,
@@ -95,24 +124,9 @@ export const useApp = create<AppState>((set, get) => {
     mode: persisted.mode,
     ready: false,
 
-    init: async () => {
-      applyTheme(get().theme)
-      await get().refreshTree()
-
-      // First run: give the workspace something to open into, so the
-      // app never presents an empty window with no obvious next step.
-      if (get().tree.length === 0) {
-        const id = await db.createPage({ title: 'Getting started' })
-        await get().refreshTree()
-        set({ currentId: id })
-      } else if (!get().currentId) {
-        set({ currentId: get().tree[0].id })
-      }
-
-      get().expand(ancestryOf(get().tree, get().currentId))
-
-      set({ ready: true })
-      persist()
+    init: () => {
+      startup ??= runStartup()
+      return startup
     },
 
     refreshTree: async () => {

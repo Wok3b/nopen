@@ -10,7 +10,14 @@ import {
 import { ancestryOf, useApp } from '../store'
 import type { PageId, PageNode } from '../lib/types'
 
-export function Sidebar() {
+interface SidebarProps {
+  /** Drawer state. Ignored at desktop widths, where it is always shown. */
+  isOpen: boolean
+  /** Called after picking a page, so the drawer gets out of the way. */
+  onNavigate: () => void
+}
+
+export function Sidebar({ isOpen, onNavigate }: SidebarProps) {
   const tree = useApp((state) => state.tree)
   const currentId = useApp((state) => state.currentId)
   const expanded = useApp((state) => state.expanded)
@@ -26,7 +33,10 @@ export function Sidebar() {
   const ancestry = useMemo(() => ancestryOf(tree, currentId), [tree, currentId])
 
   return (
-    <aside className="app-chrome flex h-full w-[16rem] flex-none flex-col bg-surface">
+    <aside
+      data-open={isOpen}
+      className="drawer app-chrome pt-safe pb-safe flex flex-none flex-col bg-surface"
+    >
       <header className="flex items-center justify-between px-3 py-3">
         <span className="font-ui text-ui-lg font-semibold tracking-tight text-ink">
           Nopen
@@ -52,7 +62,10 @@ export function Sidebar() {
             ancestry={ancestry}
             currentId={currentId}
             expanded={expanded}
-            onOpen={open}
+            onOpen={(id) => {
+              open(id)
+              onNavigate()
+            }}
             onToggle={toggleExpanded}
             onAddChild={(id) => void newPage(id)}
             onArchive={(id) => void archive(id)}
@@ -152,12 +165,12 @@ function TreeItem({
 
         {/* Row actions stay hidden until the row is hovered or focused, so
             the tree reads as a list of names rather than a toolbar. */}
-        <span className="flex flex-none items-center opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+        <span className="hover-reveal flex flex-none items-center opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
           <button
             type="button"
             onClick={() => onAddChild(node.id)}
             title="Add a page inside"
-            className="grid size-5 place-items-center rounded text-ink-3 hover:bg-rule-strong hover:text-ink"
+            className="tap grid size-5 place-items-center rounded text-ink-3 hover:bg-rule-strong hover:text-ink"
           >
             <Plus size={12} />
             <span className="sr-only">Add a page inside {node.title || 'Untitled'}</span>
@@ -166,7 +179,7 @@ function TreeItem({
             type="button"
             onClick={() => onArchive(node.id)}
             title="Move to trash"
-            className="grid size-5 place-items-center rounded text-ink-3 hover:bg-rule-strong hover:text-ink"
+            className="tap grid size-5 place-items-center rounded text-ink-3 hover:bg-rule-strong hover:text-ink"
           >
             <Trash2 size={12} />
             <span className="sr-only">Move {node.title || 'Untitled'} to trash</span>
