@@ -76,6 +76,11 @@ jobs:
       - name: Try bundling an AppImage
         id: bundle
         continue-on-error: true
+        env:
+          # linuxdeploy is itself an AppImage, and AppImages mount through
+          # FUSE, which a container does not have. This makes them extract
+          # and run instead of mounting.
+          APPIMAGE_EXTRACT_AND_RUN: 1
         run: npm run tauri build -- --bundles appimage
 
       - name: Upload the AppImage
