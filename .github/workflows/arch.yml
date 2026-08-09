@@ -81,7 +81,15 @@ jobs:
           # FUSE, which a container does not have. This makes them extract
           # and run instead of mounting.
           APPIMAGE_EXTRACT_AND_RUN: 1
-        run: npm run tauri build -- --bundles appimage
+          NO_STRIP: 'true'
+        run: |
+          set -eux
+          # fuse2 lets linuxdeploy mount normally where /dev/fuse exists;
+          # harmless otherwise, and cheap next to guessing.
+          pacman -S --needed --noconfirm fuse2 || true
+          # --verbose is the only way to see linuxdeploy's own stderr,
+          # which the bundler otherwise swallows.
+          npm run tauri build -- --bundles appimage --verbose
 
       - name: Upload the AppImage
         if: steps.bundle.outcome == 'success'
