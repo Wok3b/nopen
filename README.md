@@ -8,6 +8,24 @@ Built with Tauri v2, React and TipTap. The Windows installer is about
 5 MB, because it uses the webview the OS already ships rather than
 bundling a browser.
 
+![The editor, with the page tree on the left](docs/screenshots/editor.png)
+
+Documents are set in a serif at reading size, because this is a place to
+write rather than a form to fill in. The rail in the sidebar marks the
+path to whichever page is open.
+
+![A table, with the block reference above it](docs/screenshots/tables.png)
+
+Tables have resizable columns and a toolbar for rows and columns. Code
+blocks are highlighted from the same palette as everything else, so they
+sit inside the document rather than looking pasted in.
+
+![Two habit trackers, one square per day](docs/screenshots/habits.png)
+
+Habit trackers are a year of days, one square each. Click a square to log
+it. They stay interactive in view mode, when the rest of the page is
+frozen.
+
 ## What it does
 
 - **Block editor**: headings, bulleted/numbered lists, to-dos, quotes,
