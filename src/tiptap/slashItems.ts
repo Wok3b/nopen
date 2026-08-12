@@ -12,6 +12,7 @@ import {
   ListOrdered,
   Minus,
   Quote,
+  Table as TableIcon,
   Type,
   type LucideIcon,
 } from 'lucide-react'
@@ -25,6 +26,12 @@ export interface SlashItem {
   /** Extra words that should match this item while typing. */
   keywords: string[]
   icon: LucideIcon
+  /**
+   * Offered inside a table cell. False for blocks that are far wider than
+   * a cell or make no sense nested in one, which would otherwise produce
+   * a broken layout rather than a useful block.
+   */
+  inTable?: boolean
   run: (editor: Editor, range: Range) => void
 }
 
@@ -145,12 +152,34 @@ export const SLASH_ITEMS: SlashItem[] = [
       editor.chain().focus().deleteRange(range).setHorizontalRule().run(),
   },
   {
+    id: 'table',
+    label: 'Table',
+    hint: 'Rows and columns you can resize',
+    group: 'Blocks',
+    keywords: ['table', 'grid', 'rows', 'columns', 'spreadsheet'],
+    icon: TableIcon,
+    // Tables inside tables are a maintenance and layout trap.
+    inTable: false,
+    run: (editor, range) =>
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        // Three columns is the most common starting shape, and a header
+        // row is nearly always wanted; deleting one is easier than
+        // discovering how to add it.
+        .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+        .run(),
+  },
+  {
     id: 'habit',
     label: 'Habit tracker',
     hint: 'A year of days, one square each',
     group: 'Trackers',
     keywords: ['habit', 'streak', 'daily', 'heatmap', 'contribution', 'grid'],
     icon: CalendarCheck,
+    // A year-wide grid cannot fit a table cell in any useful way.
+    inTable: false,
     run: (editor, range) =>
       editor
         .chain()
@@ -174,11 +203,18 @@ export const GROUP_ICON = ChevronRight
  * prefix on the label beats a keyword hit, so "co" lands on Code rather
  * than on whichever item happens to list "code" first.
  */
-export function filterSlashItems(query: string): SlashItem[] {
-  const needle = query.trim().toLowerCase()
-  if (!needle) return SLASH_ITEMS
+export function filterSlashItems(
+  query: string,
+  insideTable = false,
+): SlashItem[] {
+  const available = insideTable
+    ? SLASH_ITEMS.filter((item) => item.inTable !== false)
+    : SLASH_ITEMS
 
-  const scored = SLASH_ITEMS.map((item) => {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return available
+
+  const scored = available.map((item) => {
     const label = item.label.toLowerCase()
     let score = -1
 

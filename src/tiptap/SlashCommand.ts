@@ -63,7 +63,9 @@ export const SlashCommand = Extension.create<SlashCommandOptions>({
         startOfLine: true,
         allowSpaces: false,
 
-        items: ({ query }) => filterSlashItems(query),
+        // Inside a table cell the menu hides blocks that cannot fit one.
+        items: ({ query, editor }) =>
+          filterSlashItems(query, editor.isActive('table')),
 
         command: ({ editor, range, props }) => props.run(editor, range),
 

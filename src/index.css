@@ -346,6 +346,75 @@
   font-size: inherit;
 }
 
+/*
+ * ── Tables ───────────────────────────────────────────────────────────
+ * Ruled rather than boxed: hairlines in the same colour as every other
+ * rule in the app, a tinted header row, and no outer frame, so a table
+ * reads as part of the document instead of an embedded spreadsheet.
+ */
+.doc .tableWrapper {
+  /* Wide tables scroll on their own instead of widening the page. */
+  overflow-x: auto;
+  margin: 1.25rem 0;
+}
+
+.doc table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
+  /* Sans at document scale: figures line up, and cells are rarely prose. */
+  font-family: var(--font-ui);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.doc table td,
+.doc table th {
+  position: relative;
+  min-width: 3.5rem;
+  border: 1px solid var(--rule);
+  padding: 0.4rem 0.55rem;
+  vertical-align: top;
+  text-align: left;
+}
+
+.doc table th {
+  background: var(--surface);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.doc table p {
+  margin: 0;
+}
+
+/* The cell the caret is in, and any multi-cell drag selection. */
+.doc table .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  opacity: 0.12;
+  pointer-events: none;
+}
+
+/* Column resize handle. Sits astride the border, widened well past the
+   1px rule so it can actually be grabbed. */
+.doc table .column-resize-handle {
+  position: absolute;
+  top: 0;
+  bottom: -1px;
+  right: -2px;
+  width: 4px;
+  background: var(--accent);
+  pointer-events: none;
+}
+
+.doc .resize-cursor,
+.doc .resize-cursor * {
+  cursor: col-resize;
+}
+
 /* To-dos. The native checkbox is replaced so it reads at document scale. */
 .doc ul[data-type='taskList'] {
   list-style: none;

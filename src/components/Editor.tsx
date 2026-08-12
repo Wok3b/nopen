@@ -15,10 +15,12 @@ import { useApp } from '../store'
 import { BlockId } from '../tiptap/BlockId'
 import { HabitBlock } from '../tiptap/HabitBlock'
 import { SlashCommand, type SlashState } from '../tiptap/SlashCommand'
+import { Tables } from '../tiptap/table'
 import { lowlight } from '../tiptap/highlight'
 import type { SlashItem } from '../tiptap/slashItems'
 import { BlockSheet } from './BlockSheet'
 import { SlashMenu } from './SlashMenu'
+import { TableToolbar } from './TableToolbar'
 
 const SAVE_DELAY = 700
 
@@ -166,6 +168,7 @@ export function Editor({ pageId }: Props) {
             : '',
         showOnlyCurrent: true,
       }),
+      ...Tables,
       HabitBlock,
       BlockId,
       SlashCommand.configure({
@@ -348,6 +351,8 @@ export function Editor({ pageId }: Props) {
 
       {loaded && saveState === 'pending' && <SaveBadge />}
 
+      <TableToolbar editor={editor} editable={editable} />
+
       {slash && (
         <SlashMenu
           state={slash}
@@ -372,6 +377,7 @@ export function Editor({ pageId }: Props) {
 
       <BlockSheet
         open={sheetOpen}
+        insideTable={editor?.isActive('table') ?? false}
         onClose={() => setSheetOpen(false)}
         onPick={insertBlockFromSheet}
       />

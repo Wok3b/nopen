@@ -23,9 +23,6 @@ dist-ssr
 *.sln
 *.sw?
 
-# Local agent/editor scratch, not project configuration
-.claude
-
 # Rust build output
 src-tauri/target
 

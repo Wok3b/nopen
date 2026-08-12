@@ -2,6 +2,8 @@ import { SLASH_ITEMS, type SlashItem } from '../tiptap/slashItems'
 
 interface Props {
   open: boolean
+  /** Hides blocks that cannot fit a table cell, as the slash menu does. */
+  insideTable: boolean
   onClose: () => void
   onPick: (item: SlashItem) => void
 }
@@ -13,8 +15,12 @@ interface Props {
  * makes that a three-tap detour, so touch gets a button and a sheet
  * instead — same items, same order, reached differently.
  */
-export function BlockSheet({ open, onClose, onPick }: Props) {
+export function BlockSheet({ open, insideTable, onClose, onPick }: Props) {
   if (!open) return null
+
+  const items = insideTable
+    ? SLASH_ITEMS.filter((item) => item.inTable !== false)
+    : SLASH_ITEMS
 
   let lastGroup = ''
 
@@ -39,7 +45,7 @@ export function BlockSheet({ open, onClose, onPick }: Props) {
         </div>
 
         <div className="px-2 pb-4">
-          {SLASH_ITEMS.map((item) => {
+          {items.map((item) => {
             const showHeading = item.group !== lastGroup
             if (showHeading) lastGroup = item.group
             const Icon = item.icon
